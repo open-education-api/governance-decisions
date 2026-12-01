@@ -13,8 +13,8 @@ Notice that 'feedback' in this case is not the same as the HTTP status code retu
 Without feedback the source only knows that an event was delivered, not what happened afterwards. With feedback:
 
 - The source sees which entities were **not accepted** and why, and can act: fix the data, or resend.
-- Problems become visible per consumer, per entity and per event, instead of surfacing weeks later as missing data.
-- Operators of source, consumer and intermediary share one vocabulary for the outcome.
+- Problems become visible per receiver, per entity and per event, instead of surfacing weeks later as missing data.
+- Operators of source, receiver and intermediary share one vocabulary for the outcome.
 - Repeated rejections for the same reason show structural data-quality issues, which can be taken up with the data owner.
 
 ## Requirements
@@ -22,7 +22,7 @@ Without feedback the source only knows that an event was delivered, not what hap
 - It must be possible to give feedback on a specific entity (e.g. a programme identified by a UUID).
 - It must also be possible to give feedback on a specific event as sent by the producer (by event ID). Only in this way it is possible to identify what the feedback was on the latest update on that specific entity.
 - There can be multiple (0...*) feedback responses on a single event.
-- It must be possible for the consumer to establish to which endpoint the feedback should be sent. This is part of the subscription, see [delivery-and-registration.md](delivery-and-registration.md).
+- It must be possible for the receiver to establish to which endpoint the feedback should be sent. This is part of the subscription, see [delivery-and-registration.md](delivery-and-registration.md).
 - Differentiation for different feedback types (the `data.type` value, lowercase in the message):
   * `status_update`: a non-final state that tells something about this event being processed. These types of feedback are of a technical nature.
   * `rejected`: the event was rejected as it did not comply with technical or functional requirements.
@@ -123,32 +123,32 @@ and followed up like a failure.
 | --- | --- | --- |
 | `processed` | Done. May contain warnings | Close. Review warnings now and then for data quality |
 | `status_update` | Technical progress | Informational. Show in monitoring |
-| `failed` | Consumer could not process, but did not reject | Resend the same event (same `id`, idempotent) once the consumer is available again, or send a new event if the entity changed meanwhile |
+| `failed` | Receiver could not process, but did not reject | Resend the same event (same `id`, idempotent) once the receiver is available again, or send a new event if the entity changed meanwhile |
 | `rejected` | The data did not comply | Do not resend unchanged. Fix the data (or the mapping), then send a new event with a new `id` |
 
 Two further rules keep this manageable:
 
-- A resend of a `failed` event uses the same `id` and `source`. The consumer deduplicates, so a consumer that did process it only answers `processed` again.
+- A resend of a `failed` event uses the same `id` and `source`. The receiver deduplicates, so a receiver that did process it only answers `processed` again.
 - A corrected entity is a new occurrence and gets a new `id`. Feedback on the old event stays as history.
 
-Typical uses at the source: a dashboard of open `rejected` and `failed` events per consumer, alerts after a threshold, and a
+Typical uses at the source: a dashboard of open `rejected` and `failed` events per receiver, alerts after a threshold, and a
 periodic report of the most frequent critical messages as input for data improvement.
 
 ## Registering the feedback endpoint
 
-The feedback endpoint is part of the subscription and is registered out of band, like the webhook of the consumer
+The feedback endpoint is part of the subscription and is registered out of band, like the webhook of the receiver
 (see [delivery-and-registration.md](delivery-and-registration.md)). In the contract it is the `feedbackEvent` webhook
-(OpenAPI) or the `receiveFeedback` operation (AsyncAPI). It flows in the opposite direction of the events: the consumer is
-the sender, the source (or intermediary) is the receiver. The same security rules apply: TLS, OAuth 2.0 client credentials,
+(OpenAPI) or the `receiveFeedback` operation (AsyncAPI). It flows in the opposite direction of the events: the receiver of the events is
+the sender of the feedback, and the source (or intermediary) receives it. The same security rules apply: TLS, OAuth 2.0 client credentials,
 and answering `202` on acceptance.
 
 ## Correlation through an intermediary
 
-`correlationid` and `correlationsource` point at the event the consumer received.
+`correlationid` and `correlationsource` point at the event the receiver received.
 
-- **Intermediary forwards the event unchanged:** the consumer received the original event, so the correlation points at the
+- **Intermediary forwards the event unchanged:** the receiver received the original event, so the correlation points at the
   source's event and the feedback can go to the source directly or via the intermediary.
-- **Intermediary produces a new event per consumer (new `id`, own `source`):** the consumer's correlation points at the
+- **Intermediary produces a new event per receiver (new `id`, own `source`):** the receiver's correlation points at the
   intermediary's event. The intermediary must keep the mapping to the original event and either pass the feedback on with the
   original correlation, or let the source retrieve it. This is one of the open points of the intermediary scenarios.
 

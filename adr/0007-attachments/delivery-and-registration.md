@@ -1,6 +1,6 @@
 # Delivery and registration of endpoints
 
-This document explains how events travel between a source and a consumer, what has to be agreed
+This document explains how events travel between a source and a receiver, what has to be agreed
 out of band before the first event can be sent, and how the two options of ADR 0007
 (OpenAPI webhooks and AsyncAPI) differ in practice.
 
@@ -9,49 +9,50 @@ of an `application/cloudevents+json` document to a URL the receiver registered. 
 contract format that describes this, the tooling around it, and the growth path towards brokers.
 
 Terms: *source* is the system that produces the event (SIS, or an intermediary producing events on its behalf).
-*Consumer* is the system that receives it (for example RIO or eduXchange, directly or via SURFeduhub).
+*Receiver* is the system that receives it (for example RIO or eduXchange, directly or via SURFeduhub).
+*Consumer* is the OEAPI consumer definition (for example `rio`) that shapes the data and the extra attributes of a message. It is a type of message, not a party: one receiver can receive events for several consumers.
 An intermediary can play both roles, see [Intermediaries](#intermediaries).
 
 ## 1. What is agreed out of band
 
-The OEAPI contract does not contain any addresses or credentials. Per consumer a *subscription* is set up.
+The OEAPI contract does not contain any addresses or credentials. Per receiver a *subscription* is set up.
 Both sides keep their half of it.
 
 | Who keeps it | What | Why |
 | --- | --- | --- |
-| Source | Webhook URL of the consumer | Where to `POST` events |
-| Source | Event types the consumer wants (`eu.oeapi.<entities>.<verb>.v<n>`) and whether they are thin or thick | Filtering. The source only sends what was agreed |
-| Source | Consumer key and consumer version, and the OEAPI version | Thin events: used as `Accept` header when the consumer fetches the entity. Thick events: decides which projection of the data is sent |
-| Source | Token endpoint and scope of the consumer | The source authenticates itself at the consumer (OAuth 2.0 client credentials) |
+| Source | Webhook URLs of the receiver: one for thin events and one for thick events (only the ones the receiver uses) | Where to `POST` events |
+| Source | Event types the receiver wants (`eu.oeapi.<entities>.<verb>.v<n>`) and whether they are thin or thick | Filtering. The source only sends what was agreed |
+| Source | Consumer (key and version) per event type, and the OEAPI version | Thin events: used as `Accept` header when the receiver fetches the entity. Thick events: decides which projection of the data is sent |
+| Source | Token endpoint and scope of the receiver | The source authenticates itself at the receiver (OAuth 2.0 client credentials) |
 | Source | Retry policy, rate limit, contact for alerts | Operations |
-| Consumer | `source` identifier(s) of the source, per environment (prod, acc, test) | Accepting and deduplicating on `source` + `id` |
-| Consumer | Base URL of the OEAPI of the source (for `dataref`, or to build the URL when `dataref` is absent) | Fetching thin events |
-| Consumer | Feedback URL of the source | Where to `POST` feedback events |
-| Consumer | Client credentials for the OEAPI and the feedback endpoint of the source | Authentication at the source |
+| Receiver | `source` identifier(s) of the source, per environment (prod, acc, test) | Accepting and deduplicating on `source` + `id` |
+| Receiver | Base URL of the OEAPI of the source (for `dataref`, or to build the URL when `dataref` is absent) | Fetching thin events |
+| Receiver | Feedback URL of the source | Where to `POST` feedback events |
+| Receiver | Client credentials for the OEAPI and the feedback endpoint of the source | Authentication at the source |
 
-Rules of thumb: one subscription per consumer per environment, test and production never share credentials, and the
+Rules of thumb: one subscription per receiver per environment, test and production never share credentials, and the
 `source` in the events always matches the environment of the subscription.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant CO as Consumer owner
+    participant CO as Receiver owner
     participant SO as Source owner
     participant SRC as Source system
-    participant CON as Consumer system
+    participant CON as Receiver system
 
     Note over CO,SO: Out of band (portal, ticket, contract register, SURFeduhub onboarding)
-    CO->>SO: Request subscription: event types, thin or thick, consumer and versions
+    CO->>SO: Request subscription: event types, thin or thick, consumers and versions
     SO->>CO: Source identifier, base URL of the OEAPI, feedback URL, token endpoint
-    CO->>SO: Webhook URL, token endpoint, client id for the source
+    CO->>SO: Webhook URLs (thin, thick), token endpoint, client id for the source
     SO->>CO: Client id for OEAPI and feedback endpoint
-    SO->>SRC: Configure subscription for this consumer
+    SO->>SRC: Configure subscription for this receiver
     CO->>CON: Configure sources, credentials and feedback URL
 
     Note over SRC,CON: First technical check
     SRC->>CON: POST test event (thin) to webhook
     CON-->>SRC: 202 Accepted
-    CON->>SRC: GET dataref with consumer Accept header
+    CON->>SRC: GET dataref with Accept header (consumer, versions)
     SRC-->>CON: 200 OK
     CON->>SRC: POST feedback event (processed) to feedback URL
     SRC-->>CON: 202 Accepted
@@ -59,7 +60,7 @@ sequenceDiagram
 
 ## 2. Where the options differ: the contract
 
-Both options describe the same messages. What differs is the artefact the consumer and source developers work with.
+Both options describe the same messages. What differs is the artefact the receiver and source developers work with.
 
 ```mermaid
 flowchart LR
@@ -104,7 +105,7 @@ channel/operation layer.
 sequenceDiagram
     autonumber
     participant SRC as Source system
-    participant CON as Consumer system
+    participant CON as Receiver system
 
     Note over SRC: Change in SIS. Event stored with its UUID (outbox)
     SRC->>CON: POST webhook, application/cloudevents+json
@@ -119,8 +120,8 @@ sequenceDiagram
     end
 
     alt Thin event
-        CON->>SRC: GET dataref with Accept header for consumer and version
-        SRC-->>CON: 200 OK, entity for this consumer
+        CON->>SRC: GET dataref with Accept header for consumer and versions
+        SRC-->>CON: 200 OK, entity in the consumer format
     else Thick event
         Note over CON: Data is in the event
     end
@@ -141,11 +142,11 @@ AsyncAPI keeps the messages and changes the server. HTTP webhooks first, brokers
 flowchart LR
     subgraph Now[Now: HTTPS webhooks]
         direction LR
-        A1[Source] -->|POST CloudEvent| B1[Consumer webhook]
+        A1[Source] -->|POST CloudEvent| B1[Receiver webhook]
     end
     subgraph Later[Later: broker, if needed]
         direction LR
-        A2[Source] -->|publish CloudEvent| BR[(Broker)] -->|subscribe| B2[Consumers]
+        A2[Source] -->|publish CloudEvent| BR[(Broker)] -->|subscribe| B2[Receivers]
     end
     Now -.same messages and schemas.-> Later
 ```
@@ -155,19 +156,19 @@ and the CloudEvents attributes, do not change in either option.
 
 ## 5. Intermediaries
 
-When an intermediary such as SURFeduhub sits between source and consumer, the same mechanism applies per hop. Each hop is
-a source for the next one and a consumer for the previous one, with its own subscription, endpoints and credentials.
+When an intermediary such as SURFeduhub sits between source and receiver, the same mechanism applies per hop. Each hop is
+a source for the next one and a receiver for the previous one, with its own subscription, endpoints and credentials.
 
 ```mermaid
 flowchart LR
     SRC[Source system] -->|events| HUB[Intermediary]
-    HUB -->|events| C1[Consumer 1]
-    HUB -->|events| C2[Consumer 2]
+    HUB -->|events| C1[Receiver 1]
+    HUB -->|events| C2[Receiver 2]
     C1 -.feedback.-> HUB
     C2 -.feedback.-> HUB
     HUB -.feedback, mapped.-> SRC
 ```
 
 Whether the intermediary only forwards (the original event and `dataref` stay intact) or produces a new event per
-consumer (new `id`, own `source`) decides how feedback can be correlated, see
+receiver (new `id`, own `source`) decides how feedback can be correlated, see
 [feedback-doc.md](feedback-doc.md#correlation-through-an-intermediary).

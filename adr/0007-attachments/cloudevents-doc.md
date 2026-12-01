@@ -65,14 +65,14 @@ We see the following attributes:
 
 ## Fetching the entity
 
-The consumer and the OEAPI version are **not** part of the `dataref`. They follow from the subscription and are sent by the consumer as the OEAPI `Accept` header when fetching, for example:
+The consumer (the OEAPI consumer definition, for example `rio`, and its version) and the OEAPI version are **not** part of the `dataref`. They follow from the subscription and are sent by the receiver as the OEAPI `Accept` header when fetching, for example:
 
 ```
 GET /oeapi/v6/programmes/7c9e6679-7425-40de-944b-e07fc1f90ae7
 Accept: application/vnd.oeapi+json;version=6.1;consumer=rio;consumer-version=1.0
 ```
 
-This keeps one thin event valid for every consumer, and lets the source apply its access rules per consumer at fetch time.
+This keeps one thin event valid for every receiver, and lets the source apply its access rules per receiver and consumer at fetch time.
 
 # Thick Events
 

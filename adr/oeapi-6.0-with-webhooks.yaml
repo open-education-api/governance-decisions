@@ -10,12 +10,13 @@ info:
     The webhooks describe what the SENDER of an event POSTs to a URL that the
     RECEIVER has registered (out of band, see adr/0007-attachments/delivery-and-registration.md):
 
-    - `thinEvent` and `thickEvent`: source system (or intermediary) -> consumer endpoint.
-    - `feedbackEvent`: consumer -> feedback endpoint of the source system (or intermediary).
+    - `thinEvent` and `thickEvent`: source system (or intermediary) -> receiver endpoint.
+      Each has its own URL. A receiver only registers the ones it uses.
+    - `feedbackEvent`: receiver -> feedback endpoint of the source system (or intermediary).
 
     The URLs of the webhooks are NOT part of this contract. They are configured per
-    consumer, together with credentials, event types and (for the data fetch) the
-    OEAPI version and consumer to put in the `Accept` header.
+    receiver, together with credentials, event types and (for the data fetch) the
+    OEAPI version and consumer (type) to put in the `Accept` header.
 servers:
   - url: https://demo01.eduapi.nl/v6
 paths:
@@ -140,7 +141,6 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-
   schemas:
     # --------------------------------------------------------------------
     #   Identifier objects
@@ -366,7 +366,7 @@ components:
       properties:
         specversion:
           type: string
-          example: '1.0'
+          const: '1.0'
         id:
           type: string
           format: uuid
@@ -387,6 +387,10 @@ components:
           description: Moment of occurrence, RFC 3339 in UTC with milliseconds.
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
           example: '2026-10-06T13:00:00.123Z'
+        datacontenttype:
+          type: string
+          description: Media type of `data`. Defaults to application/json when omitted.
+          const: application/json
         payloadtype:
           type: string
           description: "OEAPI extension attribute: `thin` (no data), `thick` (data included)."
@@ -410,7 +414,7 @@ components:
               type: string
               format: uri
               description: |
-                Optional URL of the entity at the source. Consumer and OEAPI version are NOT
+                Optional URL of the entity at the source. Consumer (type) and OEAPI version are NOT
                 part of it; they follow from the subscription and are sent in the `Accept` header.
           not:
             required:
@@ -434,7 +438,9 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/Course'
                 - $ref: '#/components/schemas/Programme'
-
+          not:
+            required:
+              - dataref
 
     # --------------------------------------------------------------------
     #   Feedback event schemas
@@ -512,7 +518,7 @@ components:
 
     FeedbackEvent:
       description: |
-        Feedback on the processing of an event or entity, sent by the consumer to the
+        Feedback on the processing of an event or entity, sent by the receiver to the
         feedback endpoint of the source (or intermediary).
       allOf:
         - $ref: '#/components/schemas/CloudEventEnvelope'
@@ -555,8 +561,8 @@ webhooks:
       operationId: receiveThinEvent
       summary: Receive a thin CloudEvent (metadata only)
       description: |
-        Sent by the source (or intermediary) to the webhook the consumer registered.
-        The consumer deduplicates on `source` + `id` and fetches the entity (see `dataref`).
+        Sent by the source (or intermediary) to the webhook the receiver registered.
+        The receiver deduplicates on `source` + `id` and fetches the entity (see `dataref`).
       tags:
         - events
       security:
@@ -596,8 +602,8 @@ webhooks:
       operationId: receiveThickEvent
       summary: Receive a thick CloudEvent (payload included)
       description: |
-        Sent by the source (or intermediary) to the webhook the consumer registered.
-        The `data` is the entity as the consumer is entitled to receive it (consumer-specific projection).
+        Sent by the source (or intermediary) to the webhook the receiver registered.
+        The `data` is the entity as the receiver is entitled to receive it (consumer-specific projection).
       tags:
         - events
       security:
@@ -628,7 +634,7 @@ webhooks:
       operationId: receiveFeedbackEvent
       summary: Receive a feedback CloudEvent
       description: |
-        Sent by the consumer to the feedback endpoint the source (or intermediary) registered.
+        Sent by the receiver to the feedback endpoint the source (or intermediary) registered.
         Flows in the opposite direction of `thinEvent` and `thickEvent`.
       tags:
         - feedback

@@ -1,146 +1,203 @@
-asyncapi: '2.6.0'
+asyncapi: 3.1.0
 info:
-  title: OEAPI – Async CloudEvent messages (AsyncAPI)
-  version: '6.0-rc.3-example'
+  title: OEAPI - Async CloudEvent messages (AsyncAPI)
+  version: 6.0-rc.3-example
   description: |
-    AsyncAPI definition that models the same thin and thick CloudEvent messages
-    described in the webhook OpenAPI example. The specification follows the
-    CloudEvents 1.0 JSON format over HTTP (POST) and distinguishes between
-    *thin* events that only contain metadata (and a `dataref` URI) and *thick*
-    events that embed the full payload (Course or Programme).
-    The underlying resource schemas (Course, Programme, etc.) are reused from
-    the stripped OpenAPI spec `oeapi-6.0-stripped.yaml` via `$ref`.
+    AsyncAPI definition of the same thin, thick and feedback CloudEvent messages
+    that are described as webhooks in `oeapi-6.0-with-webhooks.yaml`.
+
+    The messages follow the CloudEvents 1.0 JSON format over HTTP in structured
+    content mode (`application/cloudevents+json`).
+
+    The schemas are NOT repeated here. All payload schemas (envelope, thin, thick,
+    feedback, Course, Programme) are referenced from `oeapi-6.0-with-webhooks.yaml`, so
+    both specifications share one definition and cannot diverge.
+
+    Perspective of this document: the SOURCE application (SIS, or an intermediary that
+    produces events on its behalf). It SENDS thin events and thick events, each to its own
+    webhook of a receiver, and RECEIVES feedback events on its own feedback endpoint.
+
+    The addresses of both endpoints are not part of this contract. They are registered
+    out of band (see `0007-attachments/delivery-and-registration.md`); the server
+    variables below only show which values are exchanged.
+defaultContentType: application/cloudevents+json
 servers:
-  production:
-    url: https://demo01.eduapi.nl/v6/events
-    protocol: http
-    description: Production HTTP endpoint where OEAPI publishes CloudEvents.
+  receiverThinWebhook:
+    host: '{receiverHost}'
+    pathname: '{thinPath}'
+    protocol: https
+    description: Webhook that a receiver registered to receive thin events.
+    variables:
+      receiverHost:
+        description: Host name of the receiver endpoint, registered out of band.
+        examples:
+          - rio.example.nl
+      thinPath:
+        description: Path of the thin event webhook, registered out of band.
+        default: /oeapi/events/thin
     security:
-      - apiKey: []
+      - $ref: '#/components/securitySchemes/oauth2ClientCredentials'
+  receiverThickWebhook:
+    host: '{receiverHost}'
+    pathname: '{thickPath}'
+    protocol: https
+    description: Webhook that a receiver registered to receive thick events. Only needed when the receiver receives thick events.
+    variables:
+      receiverHost:
+        description: Host name of the receiver endpoint, registered out of band.
+        examples:
+          - rio.example.nl
+      thickPath:
+        description: Path of the thick event webhook, registered out of band.
+        default: /oeapi/events/thick
+    security:
+      - $ref: '#/components/securitySchemes/oauth2ClientCredentials'
+  sourceFeedback:
+    host: '{sourceHost}'
+    pathname: '{feedbackPath}'
+    protocol: https
+    description: Feedback endpoint of the source (or intermediary), registered out of band.
+    variables:
+      sourceHost:
+        description: Host name of the feedback endpoint, registered out of band.
+        examples:
+          - sis.example-university.fr
+      feedbackPath:
+        description: Path of the feedback endpoint, registered out of band.
+        default: /oeapi/feedback
+    security:
+      - $ref: '#/components/securitySchemes/oauth2ClientCredentials'
+channels:
+  thinEvents:
+    address: null
+    description: |
+      Delivery of thin events to a receiver webhook. The address is the registered webhook URL.
+    servers:
+      - $ref: '#/servers/receiverThinWebhook'
+    messages:
+      thinEvent:
+        $ref: '#/components/messages/ThinEventMessage'
+  thickEvents:
+    address: null
+    description: |
+      Delivery of thick events to a receiver webhook. The address is the registered webhook URL.
+    servers:
+      - $ref: '#/servers/receiverThickWebhook'
+    messages:
+      thickEvent:
+        $ref: '#/components/messages/ThickEventMessage'
+  feedback:
+    address: null
+    description: |
+      Delivery of feedback to the source. The address is the registered feedback URL.
+    servers:
+      - $ref: '#/servers/sourceFeedback'
+    messages:
+      feedbackEvent:
+        $ref: '#/components/messages/FeedbackEventMessage'
+operations:
+  sendThinEvent:
+    action: send
+    channel:
+      $ref: '#/channels/thinEvents'
+    title: Send a thin CloudEvent to a receiver
+    summary: The receiver answers 200 or 202 when it accepted the event.
+    description: |
+      The sender retries on timeouts, 429 and 5xx with the same `id` (at-least-once).
+      The receiver deduplicates on `source` + `id`.
+    messages:
+      - $ref: '#/channels/thinEvents/messages/thinEvent'
+    bindings:
+      http:
+        method: POST
+        bindingVersion: 0.3.0
+  sendThickEvent:
+    action: send
+    channel:
+      $ref: '#/channels/thickEvents'
+    title: Send a thick CloudEvent to a receiver
+    summary: The receiver answers 200 or 202 when it accepted the event.
+    description: |
+      The sender retries on timeouts, 429 and 5xx with the same `id` (at-least-once).
+      The receiver deduplicates on `source` + `id`.
+    messages:
+      - $ref: '#/channels/thickEvents/messages/thickEvent'
+    bindings:
+      http:
+        method: POST
+        bindingVersion: 0.3.0
+  receiveFeedback:
+    action: receive
+    channel:
+      $ref: '#/channels/feedback'
+    title: Receive feedback on a processed event
+    summary: Feedback about the processing result of an event or entity.
+    messages:
+      - $ref: '#/channels/feedback/messages/feedbackEvent'
+    bindings:
+      http:
+        method: POST
+        bindingVersion: 0.3.0
 components:
-  # securitySchemes:
-  #   apiKey:
-  #     type: apiKey
-  #     in: header
-  #     name: X-API-Key
-  schemas:
-    # Re‑use the Course and Programme schemas from the OpenAPI definition
-    Course:
-      $ref: './oeapi-6.0-stripped.yaml#/components/schemas/Course'
-    Programme:
-      $ref: './oeapi-6.0-stripped.yaml#/components/schemas/Programme'
-    ThinCloudEvent:
-      type: object
-      required:
-        - specversion
-        - id
-        - source
-        - type
-        - subject
-        - time
-        - payload
-        - dataref
-      properties:
-        specversion:
-          type: string
-          example: '1.0'
-        id:
-          type: string
-          format: uuid
-        source:
-          type: string
-          format: uri
-        type:
-          type: string
-        subject:
-          type: string
-          enum:
-            - eu.oeapi.programme.updated
-            - eu.oeapi.programme.deleted
-            - eu.oeapi.course.updated
-            - eu.oeapi.course.deleted
-        time:
-          type: string
-          format: date-time
-        payload:
-          type: string
-          enum:
-            - thin
-        dataref:
-          type: string
-          format: uri
-    ThickCloudEvent:
-      type: object
-      required:
-        - specversion
-        - id
-        - source
-        - type
-        - subject
-        - time
-        - payload
-        - data
-      properties:
-        specversion:
-          type: string
-          example: '1.0'
-        id:
-          type: string
-          format: uuid
-        source:
-          type: string
-          format: uri
-        type:
-          type: string
-        subject:
-          type: string
-        time:
-          type: string
-          format: date-time
-        payload:
-          type: string
-          enum:
-            - thick
-        data:
-          oneOf:
-            - $ref: '#/components/schemas/Course'
-            - $ref: '#/components/schemas/Programme'
+  securitySchemes:
+    oauth2ClientCredentials:
+      type: oauth2
+      description: OAuth 2.0 client credentials. Token endpoint and scopes are agreed out of band.
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.example.org/oauth2/token
+          availableScopes:
+            oeapi.events.write: Deliver OEAPI events and feedback
+      scopes:
+        - oeapi.events.write
   messages:
     ThinEventMessage:
       name: ThinEventMessage
       title: Thin CloudEvent notification (metadata only)
-      payload:
-        $ref: '#/components/schemas/ThinCloudEvent'
       contentType: application/cloudevents+json
-      bindings:
-        http:
-          type: request
-          method: POST
-          bindingVersion: '0.2.0'
-        # CloudEvents binding is expressed via the payload itself (standard fields)
+      payload:
+        $ref: './oeapi-6.0-with-webhooks.yaml#/components/schemas/ThinCloudEvent'
+      examples:
+        - name: programmeUpdated
+          payload:
+            specversion: '1.0'
+            id: 0f8fad5b-d9cb-469f-a165-70867728950e
+            source: https://example-university.fr/sis/prod
+            type: eu.oeapi.programmes.updated.v1
+            subject: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+            time: '2026-10-06T13:00:00.123Z'
+            payloadtype: thin
+            dataref: https://sis.example-university.fr/oeapi/v6/programmes/7c9e6679-7425-40de-944b-e07fc1f90ae7
     ThickEventMessage:
       name: ThickEventMessage
       title: Thick CloudEvent notification (payload included)
-      payload:
-        $ref: '#/components/schemas/ThickCloudEvent'
       contentType: application/cloudevents+json
-      bindings:
-        http:
-          type: request
-          method: POST
-          bindingVersion: '0.2.0'
-channels:
-  thinEvent:
-    description: Channel for thin CloudEvent notifications (metadata only).
-    publish:
-      operationId: thinEventNotification
-      summary: Publish a thin CloudEvent
-      message:
-        $ref: '#/components/messages/ThinEventMessage'
-  thickEvent:
-    description: Channel for thick CloudEvent notifications (payload embedded).
-    publish:
-      operationId: thickEventNotification
-      summary: Publish a thick CloudEvent
-      message:
-        $ref: '#/components/messages/ThickEventMessage'
+      payload:
+        $ref: './oeapi-6.0-with-webhooks.yaml#/components/schemas/ThickCloudEvent'
+    FeedbackEventMessage:
+      name: FeedbackEventMessage
+      title: Feedback CloudEvent
+      contentType: application/cloudevents+json
+      payload:
+        $ref: './oeapi-6.0-with-webhooks.yaml#/components/schemas/FeedbackEvent'
+      examples:
+        - name: programmeRejected
+          payload:
+            specversion: '1.0'
+            id: e96d9dd2-58b3-45e1-8d91-30bd31874bf9
+            type: eu.oeapi.programmes.feedbackprovided.v1
+            source: https://sampleregistry.eu/prod
+            subject: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+            correlationid: 0f8fad5b-d9cb-469f-a165-70867728950e
+            correlationsource: https://example-university.fr/sis/prod
+            time: '2026-10-06T13:00:05.250Z'
+            payloadtype: thick
+            data:
+              type: rejected
+              messages:
+                - type: critical
+                  content:
+                    - language: en-GB
+                      value: This programme is missing a description
+                    - language: nl
+                      value: Deze opleiding mist een omschrijving
