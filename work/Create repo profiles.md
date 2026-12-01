@@ -45,6 +45,8 @@ git submodule add https://github.com/open-education-api/specification.git base/o
 cd base/oeapi
 git checkout v6.0-rc2
 cd ../..
+git add -- .gitmodules base/oeapi
+git commit -m "Track OEAPI base submodule" -- .gitmodules base/oeapi
 ```
 
 ```bash
