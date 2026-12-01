@@ -1,0 +1,208 @@
+asyncapi: '2.6.0'
+info:
+  title: OEAPI – Courses & Programmes (AsyncAPI – push only)
+  version: '6.0-rc.3-example'
+  description: |
+    AsyncAPI definition for OEAPI covering thin, thick and feedback CloudEvents.
+    This version uses only push (publish) operations – no explicit subscription
+    or broker semantics. All entity schemas are referenced from
+    oeapi-6.0-stripped.yaml.
+servers:
+  production:
+    url: https://demo01.eduapi.nl/v6
+    protocol: http
+    description: OEAPI production server.
+defaultContentType: application/cloudevents+json
+channels:
+  events/thin:
+    description: OEAPI pushes thin CloudEvents (metadata only).
+    publish:
+      operationId: pushThinEvent
+      summary: Publish thin events
+      message:
+        $ref: '#/components/messages/ThinEventMessage'
+  events/thick:
+    description: OEAPI pushes thick CloudEvents (payload included).
+    publish:
+      operationId: pushThickEvent
+      summary: Publish thick events
+      message:
+        $ref: '#/components/messages/ThickEventMessage'
+  events/feedback:
+    description: Consumer pushes feedback CloudEvents back to OEAPI.
+    publish:
+      operationId: pushFeedbackEvent
+      summary: Publish feedback events
+      message:
+        $ref: '#/components/messages/FeedbackEventMessage'
+components:
+  messages:
+    ThinEventMessage:
+      name: ThinCloudEvent
+      title: Thin CloudEvent Message
+      summary: CloudEvent with metadata only.
+      payload:
+        $ref: '#/components/schemas/ThinCloudEvent'
+    ThickEventMessage:
+      name: ThickCloudEvent
+      title: Thick Cloud Event Message
+      summary: CloudEvent with full resource payload.
+      payload:
+        $ref: '#/components/schemas/ThickCloudEvent'
+    FeedbackEventMessage:
+      name: FeedbackEvent
+      title: Feedback CloudEvent Message
+      summary: CloudEvent conveying processing feedback.
+      payload:
+        $ref: '#/components/schemas/FeedbackEvent'
+  schemas:
+    ThinCloudEvent:
+      type: object
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - subject
+        - time
+        - payloadtype
+        - dataref
+      properties:
+        specversion:
+          type: string
+          enum: ['1.0']
+          description: CloudEvents spec version.
+        id:
+          type: string
+          format: uuid
+          description: UUID for this event.
+        source:
+          type: string
+          format: uri
+          description: Identifier of the source system.
+        type:
+          type: string
+          description: Event type, e.g., eu.oeapi.programmes.updated.v1
+        subject:
+          type: string
+          description: UUID of the entity that was altered.
+        time:
+          type: string
+          format: date-time
+          description: Timestamp of the event.
+        payloadtype:
+          type: string
+          enum: [thin]
+        dataref:
+          type: string
+          format: uri
+          description: URL to retrieve the entity data.
+    ThickCloudEvent:
+      type: object
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - subject
+        - time
+        - payloadtype
+        - data
+      properties:
+        specversion:
+          type: string
+          enum: ['1.0']
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          format: uri
+        type:
+          type: string
+        subject:
+          type: string
+        time:
+          type: string
+          format: date-time
+        payloadtype:
+          type: string
+          enum: [thick]
+        data:
+          description: Payload of the changed entity.
+          oneOf:
+            - $ref: './oeapi-6.0-stripped.yaml#/components/schemas/Course'
+            - $ref: './oeapi-6.0-stripped.yaml#/components/schemas/Programme'
+    FeedbackMessage:
+      type: object
+      required:
+        - type
+        - content
+      properties:
+        type:
+          type: string
+          description: Message severity/type
+          enum: [critical, warning, tracing]
+        content:
+          type: array
+          description: Localised message strings
+          items:
+            $ref: './oeapi-6.0-stripped.yaml#/components/schemas/LanguageTypedString'
+    FeedbackData:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: Feedback status type
+          enum: [status_update, rejected, failed, processed]
+        messages:
+          type: array
+          description: Array of messages (required for status_update and rejected)
+          items:
+            $ref: '#/components/schemas/FeedbackMessage'
+    FeedbackEvent:
+      type: object
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - subject
+        - time
+        - payloadtype
+        - data
+      properties:
+        specversion:
+          type: string
+          enum: ['1.0']
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          format: uri
+          description: URI of the system generating the feedback.
+        type:
+          type: string
+          description: Event type, e.g., eu.oeapi.programmes.feedbackprovided
+        subject:
+          type: string
+          description: UUID of the entity this feedback is about.
+        correlationid:
+          type: string
+          format: uuid
+          description: ID of the thin event this feedback applies to (optional)
+        correlationsource:
+          type: string
+          format: uri
+          description: Source of the thin event this feedback applies to
+        time:
+          type: string
+          format: date-time
+        payloadtype:
+          type: string
+          enum: [thick]
+        data:
+          $ref: '#/components/schemas/FeedbackData'

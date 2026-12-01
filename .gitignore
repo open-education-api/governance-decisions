@@ -26,3 +26,5 @@ $RECYCLE.BIN/
 # =========================
 .vale.ini
 styles/
+/package-lock.json
+/package.json
