@@ -82,6 +82,7 @@ Thick events contain the data of the changed entity. They are quite similar to t
 | ----------- | ----------- | --------- |
 | payloadtype | This MUST be `thick` | Yes |
 | dataref     | MUST NOT be provided for thick events | N/A |
+| consumer    | There can only be one consumer per thick event; if data for multiple consumers change for the same entity, a thick event should be sent for each consumer. Omitting the consumer attribute means there MUST not be a consumer section in the event data. | No |
 | data        | The nested data of the changed entity. `data` is the CloudEvents attribute for the event payload; in JSON format it is a member of the same JSON object | Yes |
 
 A thick event may look like this:
@@ -96,11 +97,16 @@ A thick event may look like this:
   "time": "2026-10-06T13:00:00.123Z",
   "datacontenttype": "application/json",
   "payloadtype": "thick",
+  "consumer": "rio",
   "data": {
     "programmeId": "123e4567-e89b-12d3-a456-426614174000",
     "programmeType": "programme",
     "primaryCode": { "codeType": "identifier", "code": "1234qwe12" },
     "name": [ { "language": "en-GB", "value": "Biology" } ]
+    "consumer": {
+        "consumerKey": "rio",
+        "sampleAttribute": "Sample value"
+    }  
   }
 }
 ```
