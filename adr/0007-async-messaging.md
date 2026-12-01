@@ -53,7 +53,7 @@ flowchart LR
     CON -->|3. feedback event| SRC
 ```
 
-Example files for both options are next to this ADR: [oeapi-6.0-with-webhooks.yaml](oeapi-6.0-with-webhooks.yaml) and [oeapi-6.0-asyncapi.yaml](oeapi-6.0-asyncapi.yaml). The AsyncAPI file references all schemas from the OpenAPI file, so both share one definition.
+Example files for both options are next to this ADR: [oeapi-6.0-with-webhooks.yaml](0007-attachments/oeapi-6.0-with-webhooks.yaml) and [oeapi-6.0-asyncapi.yaml](0007-attachments/oeapi-asyncapi-3.1.0.yaml). The AsyncAPI file references all schemas from the OpenAPI file, so both share one definition.
 
 ## Design points agreed in the working group
 
@@ -82,30 +82,33 @@ Because CloudEvents already describes the type of entity and the type of operati
 **Disadvantages:**
 
 * **Limited async semantics** - Webhooks are a push-only mechanism; they do not natively support subscription management, message filtering or durable queues. Implementations must handle retries and dead-letter handling manually.
-* **Receiver readiness** - The receiver must expose an HTTP endpoint that is reachable by the sender, which may not be feasible for all clients (e.g. mobile apps behind NAT). Additional deployment concerns (TLS, auth) are required.
 * **No standard Pub/Sub integration** - While OpenAPI can describe the webhook, it does not provide a native abstraction for broker-based publish/subscribe systems (Kafka, MQTT, etc.).
 
 ### Option 2: AsyncAPI
 
-AsyncAPI is a specification purpose-built for event-driven architectures. It describes how CloudEvents are transmitted over a transport protocol (HTTP, AMQP, MQTT, ...) and includes rich metadata for channels, servers, message bindings and security. The example uses AsyncAPI 3.1.
+AsyncAPI is a specification purpose-built for event-driven architectures. It describes how CloudEvents are transmitted over a transport protocol (HTTP, AMQP, MQTT, ...) and includes rich metadata for channels, servers, message bindings and security. There are examples for both [2.6.0](0007-attachments/oeapi-asyncapi-2.6.0.yaml) and [3.1.0](0007-attachments/oeapi-asyncapi-3.1.0.yaml).
 
 **Advantages:**
 
 * **Designed for async** - Provides first-class concepts such as `servers`, `channels`, `operations` (`send` / `receive`) and message bindings, making it straightforward to model thin, thick and feedback events, including the opposite direction of the feedback.
 * **Pub/Sub ready** - Native support for broker-based transports enables a future migration to a full publish/subscribe model by changing the server, not the messages.
-* **Code generation** - Tools like the AsyncAPI generator can produce documentation, handlers and client libraries for many languages and protocols.
-* **Validation & tooling** - AsyncAPI includes a validator and the payload is described with JSON Schema.
 * **Fits the Edukoppeling contract register** for the business data part of a contract.
 
 **Disadvantages:**
 
 * **Double specification** - The existing OEAPI REST contract remains in OpenAPI; adopting AsyncAPI adds a second specification to maintain, potentially causing divergence if changes are not kept in sync. This is limited when the AsyncAPI document references the schemas from the OpenAPI document, as in the example.
-* **Tooling maturity** - While AsyncAPI tooling is improving, it is still less mature and less widely adopted in the Go ecosystem compared to OpenAPI generators. AsyncAPI 3.x support differs per tool.
+* **Not designed for HTTP** - While AsyncAPI theoretically supports HTTP, the tooling for AsyncAPI, like code generators, do usually *not* support HTTP, but only protocols like Kafka and MQTT. Not having any tools to support code generation or verification severely limits the usability of AsyncAPI in our situation.
 * **Learning curve** - Teams need to become familiar with a new spec format and its tooling, which may increase onboarding time.
 
 ## Decision
 
-Not yet taken.
+(Suggested) Use OpenAPI with Webhooks
+
+## Rationale
+
+Although AsyncAPI is more geared towards a full-fledged event-based architecture, it is targeted towards non-HTTP architectures like Kafka. Adding webhooks to the current OpenAPI specification of OEAPI is a more natural fit, where the specification remains in one file and do not have a steep learning curve. Also, tooling support is better; both for validation and code generation. 
+
+If OEAPI want to introduce publish/subscribe mechanisms using HTTP in a later stage, even then OpenAPI seems a better fit than AsyncAPI, due to the lack of HTTP tooling. Only if we decide to allow non-HTTP based protocols for exchaning events, there is a real case for AsyncAPI to be made.
 
 ## Consequences
 
