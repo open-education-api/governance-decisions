@@ -16,7 +16,7 @@ informed:
 
 ## Context
 
-The OOAPI specification currently uses oneOf in several places to model
+The OEAPI specification currently uses oneOf in several places to model
 properties that can hold either an identifier or a fully expanded object. A
 typical example is a property such as `offering`, which is defined as a oneOf
 between an `Identifier` schema and the corresponding `CourseOffering` schema.
