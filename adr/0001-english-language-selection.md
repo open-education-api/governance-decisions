@@ -11,18 +11,18 @@ informed:
   - Community
 ---
 
-# Language Variant for OOAPI (British English vs. American English)
+# Language Variant for OEAPI (British English vs. American English)
 
 ## Status: Accepted
 
-Proposed (22 aug 2025): This decision note is presented to the OOAPI
+Proposed (22 aug 2025): This decision note is presented to the OEAPI
 management for discussion and resolution.
-Accepted (27 aug 2025): The decision note has been discussed in the OOAPI
+Accepted (27 aug 2025): The decision note has been discussed in the OEAPI
 management meeting.
 
 ## Context
 
-The Open Education API (OOAPI) uses English as the standard language for
+The Open Education API (OEAPI) uses English as the standard language for
 specifications, documentation, and communication. A decision is required on
 whether British English (UK) or American English (US) should be applied
 consistently. This is not a technical issue but a policy issue, since both
@@ -86,14 +86,14 @@ implementations.
 
 Pros:
 
-* OOAPI is fully aligned with EU standards and academic practice.
-* OOAPI is consistent with terminology used by European universities.
+* OEAPI is fully aligned with EU standards and academic practice.
+* OEAPI is consistent with terminology used by European universities.
 * Provides a clear long-term benefit: a fully consistent, unambiguous
   language variant across the specification.
 
 Cons:
 
-* OOAPI is less well aligned with US standards and practices.
+* OEAPI is less well aligned with US standards and practices.
 * Requires changes to existing paths and identifiers, which may be
   disruptive in the short term. However, the advantage of a uniform and
   consistent variant outweighs the temporary inconvenience.
@@ -102,14 +102,14 @@ Cons:
 
 Pros:
 
-* OOAPI is fully aligned with US and software development conventions.
+* OEAPI is fully aligned with US and software development conventions.
 * Lower immediate impact: v6 already uses mostly US English in identifiers
   and paths.
 
 Cons:
 
-* OOAPI is misaligned with EU institutions, which mandate British English.
-* OOAPI is misaligned with European higher education practice, which
+* OEAPI is misaligned with EU institutions, which mandate British English.
+* OEAPI is misaligned with European higher education practice, which
   generally follows British English usage.
 * Misses the long-term benefit of alignment with the EU and the European
   academic environment.
@@ -118,33 +118,33 @@ Cons:
 
 Pros:
 
-* OOAPI is aligned with EU institutions and higher education in
+* OEAPI is aligned with EU institutions and higher education in
   documentation and terminology.
-* OOAPI is aligned with US practice in technical identifiers.
+* OEAPI is aligned with US practice in technical identifiers.
 * Minimises disruption for developers while respecting EU policy norms.
 
 Cons:
 
 * Creates inconsistency within the specification: the same concept can
   appear in both forms (e.g. enum canceled but description cancelled).
-* OOAPI risks being perceived as neither fully EU-aligned nor fully
+* OEAPI risks being perceived as neither fully EU-aligned nor fully
   US-aligned.
 * Is highly confusing for developers, as the language is not consistent.
-* Provides no long-term clarity, as hybrid use locks OOAPI into a
+* Provides no long-term clarity, as hybrid use locks OEAPI into a
   compromise state.
 
 ### Option D: Transition to full British English (option A, but with a later migration)
 
 Pros:
 
-* OOAPI gains a clear long-term strategy: full alignment with EU
+* OEAPI gains a clear long-term strategy: full alignment with EU
   institutions and higher education.
 * Short-term pragmatism: avoids immediate disruption for developers.
 * Provides time to plan migration and communicate with all stakeholders.
 
 Cons:
 
-* OOAPI remains inconsistent in the short term.
+* OEAPI remains inconsistent in the short term.
 * Requires significant planning and governance to manage the migration.
 * In practice, postpones the decision or shifts the burden to a future
   major release, creating a larger breaking change later.
@@ -166,7 +166,7 @@ clear choice between Option A (All UK/EU) and Option B (All US).
 As v6 is a major release, it provides the natural opportunity to introduce
 changes that ensure consistent usage across the specification.
 
-The OOAPI management is invited to select between:
+The OEAPI management is invited to select between:
 
 * Option A (All UK/EU): if immediate EU alignment is prioritised. The
   short-term disruption is outweighed by the long-term benefit of a uniform,
