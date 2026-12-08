@@ -40,3 +40,6 @@ Folder layout mirrors the repository: `adr/0007-async-messaging.md`, `adr/0007-a
 - Correlation when an intermediary produces a new event per receiver (see feedback-doc).
 - Whether feedback goes to the source directly or through the intermediary.
 - Whether Zudoku and the specification build handle the `webhooks` section.
+- Version number of OEAPI (entity) in thick event?
+- Sequences for thick events
+

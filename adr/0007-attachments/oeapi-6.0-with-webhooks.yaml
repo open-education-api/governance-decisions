@@ -458,9 +458,15 @@ components:
             - critical
             - warning
             - tracing
+        code:
+          type: string
+          description: |
+            A machine-readable code, usable for automatic processing of this message. 
+            Value and meaning of code is defined by system creating this feedback message.
+          example: DESCRIPTION_FIELD_TOO_LONG
         content:
           type: array
-          description: Localised message strings
+          description: Localised message strings, human-readable
           minItems: 1
           items:
             $ref: '#/components/schemas/LanguageTypedString'
