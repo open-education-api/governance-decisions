@@ -35,6 +35,20 @@ How events are delivered, and which endpoints and credentials are agreed out of 
 
 A receiver deduplicates on `source` + `id`.
 
+## Why `time` is represented this way
+
+`time` is an RFC 3339 timestamp in UTC with exactly three decimals, for example `2026-10-06T13:00:00.123Z`.
+
+- **RFC 3339** is what the CloudEvents specification requires for `time`.
+- **UTC with `Z`, no offsets.** Events from different systems and time zones compare and sort without conversion.
+- **Milliseconds.** We do not use a `sequence` attribute, so `time` is the only means to see which of several quick changes to the
+  same entity is the latest. Whole seconds are too coarse for that.
+- **A fixed number of decimals** makes the format easy to validate with a pattern and to parse.
+
+Limits: `time` is not unique. Two events for the same entity with the same timestamp cannot be ordered by `time`. For thin events
+this does not matter, because the receiver fetches the current state. For thick events it is a known limitation. Deduplication
+therefore never uses `time`, only `source` + `id`.
+
 # Thin Events
 
 Thin events do not carry the payload of the data that has changed. They only 'signal' to the client that a certain entity has changed, which SHOULD lead to a query to retrieve the latest state of that entity.
@@ -81,8 +95,10 @@ Thick events contain the data of the changed entity. They are quite similar to t
 | Attribute   | Description | Required? |
 | ----------- | ----------- | --------- |
 | payloadtype | This MUST be `thick` | Yes |
+| oeapiversion | OEAPI version the data follows, for example `6.1`. Same value as the `version` parameter of the `Accept` header | Yes |
+| consumer    | OEAPI consumer the data is shaped for, for example `rio`. Same value as the `consumer` parameter of the `Accept` header. Absent means a core message without consumer block | No |
+| consumerversion | Version of that consumer definition, for example `1.0`. Same value as the `consumer-version` parameter of the `Accept` header | Yes, when `consumer` is present |
 | dataref     | MUST NOT be provided for thick events | N/A |
-| consumer    | There can only be one consumer per thick event; if data for multiple consumers change for the same entity, a thick event should be sent for each consumer. Omitting the consumer attribute means there MUST not be a consumer section in the event data. | No |
 | data        | The nested data of the changed entity. `data` is the CloudEvents attribute for the event payload; in JSON format it is a member of the same JSON object | Yes |
 
 A thick event may look like this:
@@ -98,20 +114,27 @@ A thick event may look like this:
   "datacontenttype": "application/json",
   "payloadtype": "thick",
   "consumer": "rio",
+  "consumerversion": "1.0",
+  "oeapiversion": "6.1",
   "data": {
     "programmeId": "123e4567-e89b-12d3-a456-426614174000",
     "programmeType": "programme",
     "primaryCode": { "codeType": "identifier", "code": "1234qwe12" },
     "name": [ { "language": "en-GB", "value": "Biology" } ]
-    "consumer": {
-        "consumerKey": "rio",
-        "sampleAttribute": "Sample value"
-    }  
   }
 }
 ```
 
 `subject` equals the identifier inside `data`.
+
+## Why these are attributes
+
+A broker, aggregator or routing service that receives thick events for several consumers on one endpoint must route each event to the
+right receiver without looking inside `data` and without parsing a media type. That is why `oeapiversion`, `consumer` and
+`consumerversion` are context attributes and not parameters of `datacontenttype`, which stays `application/json`. The values are
+the same as the parameters of the OEAPI `Accept` header, so fetching a thin event and receiving a thick one use the same vocabulary.
+The attribute names are lowercase and at most 20 characters, as required for CloudEvents extension attributes. The decision and its
+alternatives are in the issue on consumer metadata in thick events.
 
 # Feedback Events
 

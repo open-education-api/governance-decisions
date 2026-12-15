@@ -24,6 +24,7 @@ paths:
     get:
       summary: GET /courses/{courseId}
       operationId: listCourseById
+      security: []
       description: Get a single course.
       tags:
         - courses
@@ -61,6 +62,7 @@ paths:
     get:
       summary: GET /programmes/{programmeId}
       operationId: listProgrammeById
+      security: []
       description: Get a single programme.
       tags:
         - programmes
@@ -427,6 +429,7 @@ components:
         - type: object
           required:
             - data
+            - oeapiversion
           properties:
             type:
               type: string
@@ -434,10 +437,44 @@ components:
               example: eu.oeapi.programmes.updated.v1
             payloadtype:
               const: thick
+            oeapiversion:
+              type: string
+              description: |
+                OEAPI version the data follows. Same value as the `version` parameter of the
+                `Accept` header, for example `6.1`.
+              pattern: ^[0-9]+\.[0-9]+$
+              example: '6.1'
+            consumer:
+              type: string
+              description: |
+                OEAPI consumer the data is shaped for (the `consumer` parameter of the `Accept` header).
+                Absent means a core message without a consumer block.
+              pattern: ^[a-z0-9-]+$
+              example: rio
+            consumerversion:
+              type: string
+              description: |
+                Version of that consumer definition (the `consumer-version` parameter of the `Accept` header).
+                Required when `consumer` is present.
+              pattern: ^[0-9]+(\.[0-9]+)*$
+              example: '1.0'
             data:
               oneOf:
                 - $ref: '#/components/schemas/Course'
                 - $ref: '#/components/schemas/Programme'
+          allOf:
+            - if:
+                required:
+                  - consumer
+              then:
+                required:
+                  - consumerversion
+            - if:
+                required:
+                  - consumerversion
+              then:
+                required:
+                  - consumer
           not:
             required:
               - dataref
@@ -458,15 +495,9 @@ components:
             - critical
             - warning
             - tracing
-        code:
-          type: string
-          description: |
-            A machine-readable code, usable for automatic processing of this message. 
-            Value and meaning of code is defined by system creating this feedback message.
-          example: DESCRIPTION_FIELD_TOO_LONG
         content:
           type: array
-          description: Localised message strings, human-readable
+          description: Localised message strings
           minItems: 1
           items:
             $ref: '#/components/schemas/LanguageTypedString'
@@ -554,8 +585,11 @@ components:
               const: thick
             data:
               $ref: '#/components/schemas/FeedbackData'
-          dependentRequired:
-            correlationid:
+          if:
+            required:
+              - correlationid
+          then:
+            required:
               - correlationsource
           not:
             required:
@@ -622,6 +656,27 @@ webhooks:
           application/cloudevents+json:
             schema:
               $ref: '#/components/schemas/ThickCloudEvent'
+            example:
+              specversion: '1.0'
+              id: c9bf9e57-1685-4c89-bafb-ff5af830be8a
+              source: https://example-university.fr/sis/prod
+              type: eu.oeapi.programmes.updated.v1
+              subject: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+              time: '2026-10-06T13:00:00.123Z'
+              payloadtype: thick
+              consumer: rio
+              consumerversion: '1.0'
+              oeapiversion: '6.1'
+              datacontenttype: application/json
+              data:
+                programmeId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                programmeType: programme
+                primaryCode:
+                  codeType: identifier
+                  code: 1234qwe12
+                name:
+                  - language: en-GB
+                    value: Biology
       responses:
         '200':
           description: Acknowledgement

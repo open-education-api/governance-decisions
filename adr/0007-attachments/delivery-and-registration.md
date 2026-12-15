@@ -9,7 +9,7 @@ of an `application/cloudevents+json` document to a URL the receiver registered. 
 contract format that describes this, the tooling around it, and the growth path towards brokers.
 
 Terms: *source* is the system that produces the event (SIS, or an intermediary producing events on its behalf).
-*Receiver* is the system that receives it (for example RIO or eduXchange, directly or via SURFeduhub).
+*Receiver* is the system that receives it (for example RIO or eduXchange, directly or via a routing service).
 *Consumer* is the OEAPI consumer definition (for example `rio`) that shapes the data and the extra attributes of a message. It is a type of message, not a party: one receiver can receive events for several consumers.
 An intermediary can play both roles, see [Intermediaries](#intermediaries).
 
@@ -41,7 +41,7 @@ sequenceDiagram
     participant SRC as Source system
     participant CON as Receiver system
 
-    Note over CO,SO: Out of band (portal, ticket, contract register, SURFeduhub onboarding)
+    Note over CO,SO: Out of band (portal, ticket, contract register, routing service onboarding)
     CO->>SO: Request subscription: event types, thin or thick, consumers and versions
     SO->>CO: Source identifier, base URL of the OEAPI, feedback URL, token endpoint
     CO->>SO: Webhook URLs (thin, thick), token endpoint, client id for the source
@@ -156,17 +156,17 @@ and the CloudEvents attributes, do not change in either option.
 
 ## 5. Intermediaries
 
-When an intermediary such as SURFeduhub sits between source and receiver, the same mechanism applies per hop. Each hop is
+When an intermediary such as a broker, aggregator or routing service sits between source and receiver, the same mechanism applies per hop. Each hop is
 a source for the next one and a receiver for the previous one, with its own subscription, endpoints and credentials.
 
 ```mermaid
 flowchart LR
-    SRC[Source system] -->|events| HUB[Intermediary]
-    HUB -->|events| C1[Receiver 1]
-    HUB -->|events| C2[Receiver 2]
-    C1 -.feedback.-> HUB
-    C2 -.feedback.-> HUB
-    HUB -.feedback, mapped.-> SRC
+    SRC[Source system] -->|events| RT[Intermediary]
+    RT -->|events| C1[Receiver 1]
+    RT -->|events| C2[Receiver 2]
+    C1 -.feedback.-> RT
+    C2 -.feedback.-> RT
+    RT -.feedback, mapped.-> SRC
 ```
 
 Whether the intermediary only forwards (the original event and `dataref` stay intact) or produces a new event per

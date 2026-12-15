@@ -30,7 +30,7 @@ Further requirements are:
 
 ## Terminology
 
-* **Receiver:** the party that receives events (for example RIO or eduXchange, directly or via an intermediary such as SURFeduhub).
+* **Receiver:** the party that receives events (for example RIO or eduXchange, directly or via an intermediary such as a routing service).
 * **Consumer:** the OEAPI consumer definition (for example `rio`) that shapes the data and the extra attributes of a message. It is a type of message, not a party. One receiver can receive events for several consumers.
 
 ## What both options have in common
@@ -41,7 +41,7 @@ Whatever the choice, on the wire the sender does an HTTP `POST` of an `applicati
 2. the contract layers of both options on top of shared schemas,
 3. the runtime flow including retries and feedback (identical for both),
 4. the growth path from HTTP webhooks to brokers,
-5. the role of an intermediary such as SURFeduhub.
+5. the role of an intermediary such as a broker, aggregator or routing service.
 
 In short:
 
@@ -53,14 +53,16 @@ flowchart LR
     CON -->|3. feedback event| SRC
 ```
 
-Example files for both options are next to this ADR: [oeapi-6.0-with-webhooks.yaml](0007-attachments/oeapi-6.0-with-webhooks.yaml) and [oeapi-6.0-asyncapi.yaml](0007-attachments/oeapi-asyncapi-3.1.0.yaml). The AsyncAPI file references all schemas from the OpenAPI file, so both share one definition.
+Example files for both options are next to this ADR: [oeapi-6.0-with-webhooks.yaml](oeapi-6.0-with-webhooks.yaml) and [oeapi-6.0-asyncapi.yaml](oeapi-6.0-asyncapi.yaml). The AsyncAPI file references all schemas from the OpenAPI file, so both share one definition.
 
 ## Design points agreed in the working group
 
 These hold for both options below:
 
-* **Thin and thick events each have their own webhook.** A receiver registers the ones it uses. The `payloadtype` attribute (`thin` or `thick`) stays in the event and must match the presence of `data`.
-* **Feedback events have their own webhook (or channel).** They flow in the opposite direction (receiver to source) and have a different receiver, endpoint and schema.
+* **Three webhooks: thin events, thick events and feedback events.** A receiver registers the ones it uses. The `payloadtype` attribute (`thin` or `thick`) stays in the event and must match the presence of `data`.
+  * Each webhook validates against one schema: a thin event has no `data`, a thick event requires `data` and `oeapiversion`, a feedback event has its own correlation and status rules. A wrong event sent to a webhook fails with a clear `400`, and generators handle one schema per operation better than a `oneOf`. Validation alone does not force the split, since one webhook with a discriminator on `payloadtype` could validate just as strictly. It is one reason next to the others.
+  * Feedback events flow in the opposite direction (receiver to source) and have a different receiver, endpoint, credentials and schema.
+* **No webhook per consumer.** The consumer a thick event is shaped for is carried in the event (`consumer`, `consumerversion`, `oeapiversion`, proposal in the issue on consumer metadata in thick events, to be linked once raised), so one thick webhook serves all consumers.
 * **Only HTTP bindings are in scope for now.**
 
 ## Considered options
@@ -82,33 +84,30 @@ Because CloudEvents already describes the type of entity and the type of operati
 **Disadvantages:**
 
 * **Limited async semantics** - Webhooks are a push-only mechanism; they do not natively support subscription management, message filtering or durable queues. Implementations must handle retries and dead-letter handling manually.
+* **Receiver readiness** - The receiver must expose an HTTP endpoint that is reachable by the sender, which may not be feasible for all clients (e.g. mobile apps behind NAT). Additional deployment concerns (TLS, auth) are required.
 * **No standard Pub/Sub integration** - While OpenAPI can describe the webhook, it does not provide a native abstraction for broker-based publish/subscribe systems (Kafka, MQTT, etc.).
 
 ### Option 2: AsyncAPI
 
-AsyncAPI is a specification purpose-built for event-driven architectures. It describes how CloudEvents are transmitted over a transport protocol (HTTP, AMQP, MQTT, ...) and includes rich metadata for channels, servers, message bindings and security. There are examples for both [2.6.0](0007-attachments/oeapi-asyncapi-2.6.0.yaml) and [3.1.0](0007-attachments/oeapi-asyncapi-3.1.0.yaml).
+AsyncAPI is a specification purpose-built for event-driven architectures. It describes how CloudEvents are transmitted over a transport protocol (HTTP, AMQP, MQTT, ...) and includes rich metadata for channels, servers, message bindings and security. The example uses AsyncAPI 3.1.
 
 **Advantages:**
 
 * **Designed for async** - Provides first-class concepts such as `servers`, `channels`, `operations` (`send` / `receive`) and message bindings, making it straightforward to model thin, thick and feedback events, including the opposite direction of the feedback.
 * **Pub/Sub ready** - Native support for broker-based transports enables a future migration to a full publish/subscribe model by changing the server, not the messages.
+* **Code generation** - Tools like the AsyncAPI generator can produce documentation, handlers and client libraries for many languages and protocols.
+* **Validation & tooling** - AsyncAPI includes a validator and the payload is described with JSON Schema.
 * **Fits the Edukoppeling contract register** for the business data part of a contract.
 
 **Disadvantages:**
 
 * **Double specification** - The existing OEAPI REST contract remains in OpenAPI; adopting AsyncAPI adds a second specification to maintain, potentially causing divergence if changes are not kept in sync. This is limited when the AsyncAPI document references the schemas from the OpenAPI document, as in the example.
-* **Not designed for HTTP** - While AsyncAPI theoretically supports HTTP, the tooling for AsyncAPI, like code generators, do usually *not* support HTTP, but only protocols like Kafka and MQTT. Not having any tools to support code generation or verification severely limits the usability of AsyncAPI in our situation.
+* **Tooling maturity** - While AsyncAPI tooling is improving, it is still less mature and less widely adopted in the Go ecosystem compared to OpenAPI generators. AsyncAPI 3.x support differs per tool.
 * **Learning curve** - Teams need to become familiar with a new spec format and its tooling, which may increase onboarding time.
 
 ## Decision
 
-(Suggested) Use OpenAPI with Webhooks
-
-## Rationale
-
-Although AsyncAPI is more geared towards a full-fledged event-based architecture, it is targeted towards non-HTTP architectures like Kafka. Adding webhooks to the current OpenAPI specification of OEAPI is a more natural fit, where the specification remains in one file and do not have a steep learning curve. Also, tooling support is better; both for validation and code generation. 
-
-If OEAPI want to introduce publish/subscribe mechanisms using HTTP in a later stage, even then OpenAPI seems a better fit than AsyncAPI, due to the lack of HTTP tooling. Only if we decide to allow non-HTTP based protocols for exchaning events, there is a real case for AsyncAPI to be made.
+Not yet taken.
 
 ## Consequences
 
