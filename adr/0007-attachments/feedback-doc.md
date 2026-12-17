@@ -43,12 +43,12 @@ The CloudEvents attributes of a feedback event:
 | specversion       | Always 1.0                                                             | yes      | 1.0                                              |
 | id                | UUID of this feedback event, unique                                    | yes      | e96d9dd2-58b3-45e1-8d91-30bd31874bf9             |
 | type              | OEAPI entity type suffixed with `.feedbackprovided` and a version      | yes      | eu.oeapi.programmes.feedbackprovided.v1          |
-| source            | URI of the system generating the feedback (same format as for events)  | yes      | https://sampleregistry.eu/prod                   |
+| source            | URN of the system generating the feedback (same format as for events)  | yes      | urn:oeapi:source:sampleregistry.eu:registry:prod:1.0                   |
 | subject           | UUID of the entity this feedback is about                              | yes      | 7c9e6679-7425-40de-944b-e07fc1f90ae7             |
 | time              | RFC 3339 in UTC with milliseconds                                      | yes      | 2026-10-06T13:00:05.250Z                         |
 | payloadtype       | Always `thick`                                                         | yes      | thick                                            |
 | correlationid     | `id` of the event that this feedback applies to                        | no (1)   | 0f8fad5b-d9cb-469f-a165-70867728950e             |
-| correlationsource | `source` of the event that this feedback applies to                    | yes, if `correlationid` is present | https://example-university.fr/sis/prod |
+| correlationsource | `source` of the event that this feedback applies to                    | yes, if `correlationid` is present | urn:oeapi:source:example-university.fr:sis:prod:3.2 |
 
 (1) `correlationid` is not required, because the feedback does not have to apply to a specific event. For example, when a client is simply performing a GET on a programme, it may encounter an error or feedback may originate during the subsequent processing of that data. In that case there is no original event id, but feedback may still be provided for that specific entity (type + subject). If the feedback does apply to an original event, `correlationid` and `correlationsource` MUST both be included: `id` is only unique within a `source`, so the pair identifies the event.
 
@@ -59,7 +59,7 @@ The `data` of a feedback event:
 | type      | `status_update`, `rejected`, `failed` or `processed`                     | yes      |
 | messages  | Array of messages, see requirements above                                | depends  |
 
-Each message has a `type` (`critical`, `warning`, `tracing`) and a `content` array of `{ language, value }` entries (the OEAPI `LanguageTypedString`).
+Each message has a `type` (`critical`, `warning`, `tracing`), an optional `code` and a `content` array of `{ language, value }` entries (the OEAPI `LanguageTypedString`). The `code` is a machine-readable code for automatic processing; its value and meaning are defined by the system that creates the feedback message (for example `DESCRIPTION_FIELD_TOO_LONG`). The `content` is the human-readable text.
 
 ## Sample message
 
@@ -68,10 +68,10 @@ Each message has a `type` (`critical`, `warning`, `tracing`) and a `content` arr
   "specversion": "1.0",
   "id": "e96d9dd2-58b3-45e1-8d91-30bd31874bf9",
   "type": "eu.oeapi.programmes.feedbackprovided.v1",
-  "source": "https://sampleregistry.eu/prod",
+  "source": "urn:oeapi:source:sampleregistry.eu:registry:prod:1.0",
   "subject": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "correlationid": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "correlationsource": "https://example-university.fr/sis/prod",
+  "correlationsource": "urn:oeapi:source:example-university.fr:sis:prod:3.2",
   "time": "2026-10-06T13:00:05.250Z",
   "payloadtype": "thick",
   "data": {
@@ -79,6 +79,7 @@ Each message has a `type` (`critical`, `warning`, `tracing`) and a `content` arr
     "messages": [
       {
         "type": "critical",
+        "code": "DESCRIPTION_MISSING",
         "content": [
           { "language": "en-GB", "value": "This programme is missing a description" },
           { "language": "nl", "value": "Deze opleiding mist een omschrijving" }
@@ -137,7 +138,7 @@ periodic report of the most frequent critical messages as input for data improve
 ## Registering the feedback endpoint
 
 The feedback endpoint is part of the subscription and is registered out of band, like the webhook of the receiver
-(see [delivery-and-registration.md](delivery-and-registration.md)). In the contract it is the `feedbackEvent` webhook
+(see [delivery-and-registration.md](delivery-and-registration.md)). In the contract it is the `eventFeedback` webhook
 (OpenAPI) or the `receiveFeedback` operation (AsyncAPI). It flows in the opposite direction of the events: the receiver of the events is
 the sender of the feedback, and the source (or intermediary) receives it. The same security rules apply: TLS, OAuth 2.0 client credentials,
 and answering `202` on acceptance.

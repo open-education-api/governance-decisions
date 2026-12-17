@@ -1,7 +1,7 @@
 ---
 title: Protocol for async CloudEvent messages
 adr: 0007
-status: Draft
+status: Accepted
 date: 2026-11-26
 decision-makers:
   - Technical Working Group
@@ -11,7 +11,7 @@ informed:
 
 # Which protocol will be used to communicate CloudEvent OEAPI messages?
 
-## Status: Draft
+## Status: Accepted
 
 ## Context
 
@@ -59,9 +59,10 @@ Example files for both options are next to this ADR: [oeapi-6.0-with-webhooks.ya
 
 These hold for both options below:
 
-* **Three webhooks: thin events, thick events and feedback events.** A receiver registers the ones it uses. The `payloadtype` attribute (`thin` or `thick`) stays in the event and must match the presence of `data`.
-  * Each webhook validates against one schema: a thin event has no `data`, a thick event requires `data` and `oeapiversion`, a feedback event has its own correlation and status rules. A wrong event sent to a webhook fails with a clear `400`, and generators handle one schema per operation better than a `oneOf`. Validation alone does not force the split, since one webhook with a discriminator on `payloadtype` could validate just as strictly. It is one reason next to the others.
-  * Feedback events flow in the opposite direction (receiver to source) and have a different receiver, endpoint, credentials and schema.
+* **Thin and thick events are based on the same schema.** This makes validation simpler: a thin event is the same event without `data` and without the thick-only attributes. The `payloadtype` attribute (`thin` or `thick`) stays in the event and must match the presence of `data`.
+* **Proposal (to be confirmed): one webhook for thin and thick events, and one for feedback events.** The earlier agreement was a webhook per event type, with validation as one of the reasons. With one shared schema that argument largely falls away, because one webhook validates thin and thick events against one schema. The alternative is to keep separate webhooks for thin and thick events, both based on the same schema.
+* **Feedback events have their own webhook (or channel).** They flow in the opposite direction (receiver to source) and have a different receiver, endpoint, credentials and schema.
+* **Thin events carry no consumer information.** When a receiver needs more than the core data, it decides itself which consumer information to request in the `GET` (the `Accept` header). That is configured by the receiver, out of band. `dataref` is not required for thin events, but if it is used it MUST point to a resolvable URL.
 * **No webhook per consumer.** The consumer a thick event is shaped for is carried in the event (`consumer`, `consumerversion`, `oeapiversion`, proposal in the issue on consumer metadata in thick events, to be linked once raised), so one thick webhook serves all consumers.
 * **Only HTTP bindings are in scope for now.**
 
@@ -71,7 +72,7 @@ These hold for both options below:
 
 OpenAPI already defines the synchronous REST contract for OEAPI. Webhooks are a native part of OpenAPI 3.1 (the top-level `webhooks` field) that allow a server to *POST* a CloudEvent to a receiver-provided URL when a specific event occurs.
 
-Because CloudEvents already describes the type of entity and the type of operation (updated/deleted), only a small number of webhooks is needed: one for thin events, one for thick events and one for feedback events. Existing definitions of content types (e.g. course or programme) can be reused.
+Because CloudEvents already describes the type of entity and the type of operation (updated/deleted), only a small number of webhooks is needed: one for events (thin and thick, based on the same schema) and one for feedback events. Whether thin and thick events get separate webhooks is still being discussed. Existing definitions of content types (e.g. course or programme) can be reused.
 
 **Advantages:**
 
@@ -107,22 +108,16 @@ AsyncAPI is a specification purpose-built for event-driven architectures. It des
 
 ## Decision
 
-Not yet taken.
+The Technical Working Group chose **Option 1: OpenAPI with webhooks** for now.
+
+AsyncAPI is not adopted at this moment. The main reasons are that only HTTP bindings are in scope, that the OpenAPI webhooks describe the responses, retries and security of an HTTP delivery, and that they live in the same document and toolchain as the REST endpoints. AsyncAPI can be reconsidered as a separate decision when a use case for brokers (publish/subscribe) arises. The CloudEvents messages and their schemas do not change in that case.
 
 ## Consequences
 
-To be completed once the decision is taken. In both cases:
-
-* The thin, thick and feedback events, the feedback flow and the registration of endpoints are as described in the attachments.
-* Subscriptions (endpoints, event types, credentials, consumer types and versions) are agreed out of band and are not part of the contract.
-
-If Option 1 is chosen:
-
-* The OpenAPI definition for OEAPI will be extended with a `webhooks` section describing the event types, version-controlled alongside the existing REST paths.
-* Existing CI pipelines that validate OpenAPI documents will validate the webhook definitions as well.
-* Documentation tooling needs to show `webhooks` next to the REST endpoints (to be checked for the tooling in use).
-
-If Option 2 is chosen:
-
-* A separate AsyncAPI document is maintained in the specification repository and references the shared schemas.
-* CI needs an additional validation step for the AsyncAPI document.
+* The OpenAPI specification gets a top-level `webhooks` section with two webhooks: `eventNotification` (thin and thick events, based on one schema) and `eventFeedback` (feedback from the receiver to the source). The files to add to the specification repository are in the specification change that belongs to this ADR.
+* Event types, feedback types and the `source` URN structure are defined as schemas and enumerations in the specification. The `urn:oeapi:` namespace is provisional until it is registered.
+* Subscriptions (endpoints, event types, credentials, consumers and versions) are agreed out of band and are not part of the specification. They are described in the documentation, see [delivery and registration](0007-attachments/delivery-and-registration.md).
+* The specification defines no global security. The webhooks therefore state in their description that the sender authenticates itself at the receiver, with OAuth 2.0 client credentials over TLS expected, instead of defining a security scheme.
+* Existing CI checks that lint the OpenAPI document (Spectral and vacuum) also check the webhook definitions. Whether the Zudoku renderer shows `webhooks` properly has to be verified.
+* Webhooks give no subscription management, filtering or durable delivery. Retries, deduplication on `source` identity and `id`, and unavailability of receivers are handled by the implementations, as described in the attachments.
+* A move to brokers later is a separate decision and an additional specification (for example AsyncAPI). The example `oeapi-6.0-asyncapi.yaml` next to this ADR is kept as a non-normative illustration. It is not part of the specification and is not maintained.

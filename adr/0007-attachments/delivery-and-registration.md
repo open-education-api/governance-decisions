@@ -20,13 +20,14 @@ Both sides keep their half of it.
 
 | Who keeps it | What | Why |
 | --- | --- | --- |
-| Source | Webhook URLs of the receiver: one for thin events and one for thick events (only the ones the receiver uses) | Where to `POST` events |
+| Source | Webhook URL of the receiver for events. Thin and thick events go to the same webhook (proposal) | Where to `POST` events |
 | Source | Event types the receiver wants (`eu.oeapi.<entities>.<verb>.v<n>`) and whether they are thin or thick | Filtering. The source only sends what was agreed |
-| Source | Consumer (key and version) per event type, and the OEAPI version | Thin events: used as `Accept` header when the receiver fetches the entity. Thick events: decides which projection of the data is sent |
+| Source | Consumer (key and version) and OEAPI version per event type, for thick events | Decides which projection of the data is sent and what goes in `consumer`, `consumerversion` and `oeapiversion`. Thin events carry no consumer information |
 | Source | Token endpoint and scope of the receiver | The source authenticates itself at the receiver (OAuth 2.0 client credentials) |
 | Source | Retry policy, rate limit, contact for alerts | Operations |
 | Receiver | `source` identifier(s) of the source, per environment (prod, acc, test) | Accepting and deduplicating on `source` + `id` |
-| Receiver | Base URL of the OEAPI of the source (for `dataref`, or to build the URL when `dataref` is absent) | Fetching thin events |
+| Receiver | Base URL of the OEAPI of the source (to build the URL when `dataref` is absent) | Fetching thin events |
+| Receiver | Which consumer information to request when fetching a thin event: the `Accept` header (consumer, versions, OEAPI version). Decided by the receiver from its own needs | Fetching thin events. Not part of the event |
 | Receiver | Feedback URL of the source | Where to `POST` feedback events |
 | Receiver | Client credentials for the OEAPI and the feedback endpoint of the source | Authentication at the source |
 
@@ -42,9 +43,9 @@ sequenceDiagram
     participant CON as Receiver system
 
     Note over CO,SO: Out of band (portal, ticket, contract register, routing service onboarding)
-    CO->>SO: Request subscription: event types, thin or thick, consumers and versions
+    CO->>SO: Request subscription: event types, thin or thick, consumers for thick events
     SO->>CO: Source identifier, base URL of the OEAPI, feedback URL, token endpoint
-    CO->>SO: Webhook URLs (thin, thick), token endpoint, client id for the source
+    CO->>SO: Webhook URL, token endpoint, client id for the source
     SO->>CO: Client id for OEAPI and feedback endpoint
     SO->>SRC: Configure subscription for this receiver
     CO->>CON: Configure sources, credentials and feedback URL
@@ -52,7 +53,7 @@ sequenceDiagram
     Note over SRC,CON: First technical check
     SRC->>CON: POST test event (thin) to webhook
     CON-->>SRC: 202 Accepted
-    CON->>SRC: GET dataref with Accept header (consumer, versions)
+    CON->>SRC: GET dataref, Accept header as configured by the receiver
     SRC-->>CON: 200 OK
     CON->>SRC: POST feedback event (processed) to feedback URL
     SRC-->>CON: 202 Accepted
@@ -64,11 +65,11 @@ Both options describe the same messages. What differs is the artefact the receiv
 
 ```mermaid
 flowchart LR
-    S[Shared schemas<br/>envelope, thin, thick, feedback<br/>Course, Programme, ...]
+    S["Shared schemas<br/>envelope, event (thin and thick), feedback<br/>Course, Programme, ..."]
 
     subgraph O1[Option 1: OpenAPI with webhooks]
         direction TB
-        W[webhooks section<br/>thinEvent, thickEvent, feedbackEvent]
+        W[webhooks section<br/>eventNotification, eventFeedback]
         P[paths<br/>GET endpoints of the OEAPI]
         W --- P
     end
@@ -120,8 +121,8 @@ sequenceDiagram
     end
 
     alt Thin event
-        CON->>SRC: GET dataref with Accept header for consumer and versions
-        SRC-->>CON: 200 OK, entity in the consumer format
+        CON->>SRC: GET dataref, Accept header as configured by the receiver
+        SRC-->>CON: 200 OK, entity as requested
     else Thick event
         Note over CON: Data is in the event
     end
